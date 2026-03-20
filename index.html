@@ -1,1 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎂 Birthday Pro</title>
 
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    text-align: center;
+    background: linear-gradient(135deg, #1f1c2c, #928dab);
+    color: white;
+}
+
+.container {
+    padding: 20px;
+}
+
+.glass {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 20px;
+}
+
+input, button {
+    padding: 12px;
+    margin: 10px;
+    border-radius: 10px;
+    border: none;
+}
+
+button {
+    background: #ff4081;
+    color: white;
+}
+
+.cake {
+    margin-top: 30px;
+}
+
+.candle {
+    width: 6px;
+    height: 50px;
+    background: white;
+    display: inline-block;
+    margin: 2px;
+    position: relative;
+}
+
+.flame {
+    width: 12px;
+    height: 12px;
+    background: orange;
+    border-radius: 50%;
+    position: absolute;
+    top: -14px;
+    left: -3px;
+    box-shadow: 0 0 15px yellow;
+    animation: flicker 0.1s infinite alternate;
+}
+
+@keyframes flicker {
+    from { transform: scale(1); }
+    to { transform: scale(1.4); }
+}
+
+.hidden { display: none; }
+
+#message {
+    font-size: 22px;
+    margin-top: 20px;
+}
+
+video {
+    margin-top: 10px;
+    border-radius: 10px;
+    width: 200px;
+}
+
+canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="glass">
+
+<h1>🎂 Birthday Pro 🎉</h1>
+
+<input type="text" id="name" placeholder="Name">
+<input type="date" id="dob"><br>
+
+<button onclick="start()">Start Celebration</button>
+
+<div id="cake" class="cake"></div>
+
+<p id="message" class="hidden"></p>
+
+<video id="camera" autoplay class="hidden"></video>
+
+</div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<audio id="music" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+
+<script>
+let analyser, dataArray;
+let blown = false;
+
+// 📅 Age
+function getAge(dob){
+    let d = new Date(dob);
+    let t = new Date();
+    let age = t.getFullYear() - d.getFullYear();
+    let m = t.getMonth() - d.getMonth();
+    if(m<0 || (m===0 && t.getDate()<d.getDate())) age--;
+    return age;
+}
+
+// 🎂 Create candles
+function createCandles(age){
+    let cake = document.getElementById("cake");
+    cake.innerHTML = "";
+
+    let count = Math.min(age, 20); // limit for UI
+    for(let i=0;i<count;i++){
+        let c = document.createElement("div");
+        c.className="candle";
+        c.innerHTML='<div class="flame"></div>';
+        cake.appendChild(c);
+    }
+}
+
+// 🎤 Start
+function start(){
+    let name = document.getElementById("name").value;
+    let dob = document.getElementById("dob").value;
+
+    if(!name || !dob){
+        alert("Fill all details");
+        return;
+    }
+
+    let age = getAge(dob);
+    createCandles(age);
+
+    document.getElementById("music").play();
+
+    startMic(name,dob);
+    startVoice(name,dob);
+    startCamera();
+}
+
+// 🎤 Blow detection
+function startMic(name,dob){
+navigator.mediaDevices.getUserMedia({audio:true})
+.then(stream=>{
+    let ctx = new (window.AudioContext||window.webkitAudioContext)();
+    analyser = ctx.createAnalyser();
+    let mic = ctx.createMediaStreamSource(stream);
+
+    analyser.fftSize=256;
+    dataArray=new Uint8Array(analyser.frequencyBinCount);
+
+    mic.connect(analyser);
+    detect(name,dob);
+});
+}
+
+function detect(name,dob){
+    analyser.getByteFrequencyData(dataArray);
+    let vol = dataArray.reduce((a,b)=>a+b)/dataArray.length;
+
+    if(vol>70 && !blown){
+        celebrate(name,dob);
+    }
+    requestAnimationFrame(()=>detect(name,dob));
+}
+
+// 🗣 Voice command
+function startVoice(name,dob){
+    let rec = new(window.SpeechRecognition||window.webkitSpeechRecognition)();
+    rec.continuous=true;
+
+    rec.onresult = (e)=>{
+        let text = e.results[e.results.length-1][0].transcript.toLowerCase();
+        if(text.includes("blow")){
+            celebrate(name,dob);
+        }
+    };
+    rec.start();
+}
+
+// 📸 Camera
+function startCamera(){
+navigator.mediaDevices.getUserMedia({video:true})
+.then(stream=>{
+    let vid=document.getElementById("camera");
+    vid.srcObject=stream;
+    vid.classList.remove("hidden");
+});
+}
+
+// 🎉 Celebrate
+function celebrate(name,dob){
+    if(blown) return;
+    blown=true;
+
+    document.querySelectorAll(".flame").forEach(f=>f.style.display="none");
+
+    let age=getAge(dob);
+
+    let msg=`🎉 Happy Birthday ${name}! 🎂<br>You are ${age} years old! 💖`;
+
+    let box=document.getElementById("message");
+    box.innerHTML=msg;
+    box.classList.remove("hidden");
+
+    confetti();
+}
+
+// 🎊 Confetti
+function confetti(){
+let canvas=document.getElementById("confetti");
+let ctx=canvas.getContext("2d");
+
+canvas.width=innerWidth;
+canvas.height=innerHeight;
+
+let arr=[];
+for(let i=0;i<150;i++){
+arr.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,dy:Math.random()*4+1});
+}
+
+function draw(){
+ctx.clearRect(0,0,canvas.width,canvas.height);
+ctx.fillStyle="white";
+
+arr.forEach(p=>{
+ctx.fillRect(p.x,p.y,5,5);
+p.y+=p.dy;
+if(p.y>canvas.height)p.y=0;
+});
+requestAnimationFrame(draw);
+}
+draw();
+}
+</script>
+
+</body>
+</html>
